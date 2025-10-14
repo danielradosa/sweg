@@ -2,12 +2,13 @@ package sweg
 
 /*
 #include "swephexp.h"
-#include "sweph.h"
+#include "sweph.h"s
 #include <stdlib.h>
 #include "cgo_helpers.h"
 */
 import "C"
 import (
+	"math"
 	"runtime"
 	"sync"
 	"unsafe"
@@ -1468,6 +1469,25 @@ func Sidtime(tjdUt float64) float64 {
 	runtime.KeepAlive(ctjdUtAllocMap)
 	__v := (float64)(__ret)
 	return __v
+}
+
+// CalcEpsilon computes the true and mean obliquity of the ecliptic for the given
+// Julian date (tjd). It uses the existing swe_calc wrapper by requesting the
+// special body SeEclNut (nutation / obliquity) and fills an Epsilon struct.
+func CalcEpsilon(tjd float64, iflag int32) Epsilon {
+	var eps Epsilon
+	var xx [6]float64
+	var serr [256]byte
+
+	_ = Calc(tjd, SeEclNut, int(iflag), xx[:], serr[:])
+
+	eps.Teps = xx[0]
+	eps.Eps = xx[1]
+	eps.Seps = math.Sin(eps.Eps * Degtorad)
+	eps.Ceps = math.Cos(eps.Eps * Degtorad)
+
+	eps.ref3747120b = nil
+	return eps
 }
 
 // SetInterpolateNut function as declared in src/swephexp.h:954
