@@ -3,8 +3,8 @@ package sweg
 /*
 #include "swephexp.h"
 #include "sweph.h"s
-#include <stdlib.h>
 #include "cgo_helpers.h"
+#include <stdlib.h>
 */
 import "C"
 import (
@@ -15,6 +15,53 @@ import (
 )
 
 var swegMutex sync.Mutex
+
+// SetAstroModel sets the desired astro model (like nutation, sidereal time, etc.)
+// directly using Swiss Ephemeris' global settings.
+func SetAstroModel(modelType string, model int32) {
+	swegMutex.Lock()
+	defer swegMutex.Unlock()
+
+	var smodel string
+
+	switch modelType {
+	case "NUT":
+		switch model {
+		case 1:
+			smodel = "NUT:IAU_1980"
+		case 2:
+			smodel = "NUT:IAU_CORR_1987"
+		case 3:
+			smodel = "NUT:IAU_2000A"
+		case 4:
+			smodel = "NUT:IAU_2000B"
+		case 5:
+			smodel = "NUT:WOOLARD"
+		default:
+			smodel = "NUT:IAU_2000B"
+		}
+	case "SIDT":
+		switch model {
+		case 1:
+			smodel = "SIDT:IAU_1976"
+		case 2:
+			smodel = "SIDT:IAU_2006"
+		case 3:
+			smodel = "SIDT:IERS_CONV_2010"
+		case 4:
+			smodel = "SIDT:LONGTERM"
+		default:
+			smodel = "SIDT:LONGTERM"
+		}
+	default:
+		smodel = "NUT:IAU_2000B"
+	}
+
+	csmodel := C.CString(smodel)
+	defer C.free(unsafe.Pointer(csmodel))
+
+	C.swe_set_astro_models(csmodel, 0)
+}
 
 // HeliacalUt function as declared in src/swephexp.h:681
 func HeliacalUt(tjdstartUt float64, geopos []float64, datm []float64, dobs []float64, objectName []byte, typeEvent int, iflag int, dret []float64, serr []byte) int32 {
