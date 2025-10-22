@@ -2,7 +2,7 @@ package sweg
 
 /*
 #include "swephexp.h"
-#include "sweph.h"s
+#include "sweph.h"
 #include "cgo_helpers.h"
 #include <stdlib.h>
 */
