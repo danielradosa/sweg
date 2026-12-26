@@ -60,7 +60,7 @@ func GetAyanamsaEx(tjdEt float64, iflag int, daya []float64, serr []byte) int32 
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_get_ayanamsa_ex(C.double(tjdEt), C.int32(iflag), &cDaya, cSerr.ptr())
+	ret := C.swe_get_ayanamsa_ex(day(tjdEt), C.int32(iflag), &cDaya, cSerr.ptr())
 	set(daya, float64(cDaya))
 	cSerr.store(serr)
 	return int32(ret)
@@ -72,7 +72,7 @@ func GetAyanamsaExUt(tjdUt float64, iflag int, daya []float64, serr []byte) int3
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_get_ayanamsa_ex_ut(C.double(tjdUt), C.int32(iflag), &cDaya, cSerr.ptr())
+	ret := C.swe_get_ayanamsa_ex_ut(day(tjdUt), C.int32(iflag), &cDaya, cSerr.ptr())
 	set(daya, float64(cDaya))
 	cSerr.store(serr)
 	return int32(ret)
@@ -83,14 +83,14 @@ func GetAyanamsaExUt(tjdUt float64, iflag int, daya []float64, serr []byte) int3
 func GetAyanamsa(tjdEt float64) float64 {
 	mu.Lock()
 	defer mu.Unlock()
-	return float64(C.swe_get_ayanamsa(C.double(tjdEt)))
+	return float64(C.swe_get_ayanamsa(day(tjdEt)))
 }
 
 // GetAyanamsaUt is GetAyanamsa in universal time.
 func GetAyanamsaUt(tjdUt float64) float64 {
 	mu.Lock()
 	defer mu.Unlock()
-	return float64(C.swe_get_ayanamsa_ut(C.double(tjdUt)))
+	return float64(C.swe_get_ayanamsa_ut(day(tjdUt)))
 }
 
 // GetAyanamsaName returns the name of a sidereal mode, or "" if there is no such mode.
@@ -217,7 +217,7 @@ func SetTidAcc(tAcc float64) {
 func SetDeltaTUserdef(dt float64) {
 	mu.Lock()
 	defer mu.Unlock()
-	C.swe_set_delta_t_userdef(C.double(dt))
+	C.swe_set_delta_t_userdef(day(dt))
 }
 
 // GetPlanetName returns the name of body ipl.

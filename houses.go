@@ -13,7 +13,7 @@ func Houses(tjdUt, geolat, geolon float64, hsys int, cusps, ascmc []float64) int
 	var cAscmc [10]float64
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_houses(C.double(tjdUt), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]))
+	ret := C.swe_houses(day(tjdUt), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]))
 	copy(cusps, cCusps[:])
 	copy(ascmc, cAscmc[:])
 	return int32(ret)
@@ -25,7 +25,7 @@ func HousesEx(tjdUt float64, iflag int, geolat, geolon float64, hsys int, cusps,
 	var cAscmc [10]float64
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_houses_ex(C.double(tjdUt), C.int32(iflag), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]))
+	ret := C.swe_houses_ex(day(tjdUt), C.int32(iflag), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]))
 	copy(cusps, cCusps[:])
 	copy(ascmc, cAscmc[:])
 	return int32(ret)
@@ -47,7 +47,7 @@ func HousesEx2(tjdUt float64, iflag int, geolat, geolon float64, hsys int, cusps
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_houses_ex2(C.double(tjdUt), C.int32(iflag), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]), pCuspSpeed, pAscmcSpeed, cSerr.ptr())
+	ret := C.swe_houses_ex2(day(tjdUt), C.int32(iflag), C.double(geolat), C.double(geolon), C.int(hsys), (*C.double)(&cCusps[0]), (*C.double)(&cAscmc[0]), pCuspSpeed, pAscmcSpeed, cSerr.ptr())
 	copy(cusps, cCusps[:])
 	copy(ascmc, cAscmc[:])
 	copy(cuspSpeed, cCuspSpeed[:])
@@ -126,7 +126,7 @@ func GauquelinSector(tUt float64, ipl int, starname []byte, iflag, imeth int, ge
 	copy(cGeopos[:], geopos)
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_gauquelin_sector(C.double(tUt), C.int32(ipl), cStarname.ptr(), C.int32(iflag), C.int32(imeth), (*C.double)(&cGeopos[0]), C.double(atpress), C.double(attemp), &cDgsect, cSerr.ptr())
+	ret := C.swe_gauquelin_sector(day(tUt), C.int32(ipl), cStarname.ptr(), C.int32(iflag), C.int32(imeth), (*C.double)(&cGeopos[0]), C.double(atpress), C.double(attemp), &cDgsect, cSerr.ptr())
 	cStarname.storeName(starname)
 	set(dgsect, float64(cDgsect))
 	cSerr.store(serr)

@@ -14,7 +14,7 @@ func Calc(tjd float64, ipl, iflag int, xx []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_calc(C.double(tjd), C.int(ipl), C.int32(iflag), (*C.double)(&cXx[0]), cSerr.ptr())
+	ret := C.swe_calc(day(tjd), C.int(ipl), C.int32(iflag), (*C.double)(&cXx[0]), cSerr.ptr())
 	copy(xx, cXx[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -26,7 +26,7 @@ func CalcUt(tjdUt float64, ipl, iflag int, xx []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_calc_ut(C.double(tjdUt), C.int32(ipl), C.int32(iflag), (*C.double)(&cXx[0]), cSerr.ptr())
+	ret := C.swe_calc_ut(day(tjdUt), C.int32(ipl), C.int32(iflag), (*C.double)(&cXx[0]), cSerr.ptr())
 	copy(xx, cXx[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -39,7 +39,7 @@ func CalcPctr(tjd float64, ipl, iplctr, iflag int, xxret []float64, serr []byte)
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_calc_pctr(C.double(tjd), C.int32(ipl), C.int32(iplctr), C.int32(iflag), (*C.double)(&cXxret[0]), cSerr.ptr())
+	ret := C.swe_calc_pctr(day(tjd), C.int32(ipl), C.int32(iplctr), C.int32(iflag), (*C.double)(&cXxret[0]), cSerr.ptr())
 	copy(xxret, cXxret[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -62,23 +62,48 @@ func CalcEpsilon(tjd float64, iflag int32) Epsilon {
 	return Epsilon{Teps: xx[0], Eps: xx[1], Seps: sin, Ceps: cos}
 }
 
+// canSearch reports whether a crossing of longitude x can be searched from jd on. The
+// library would loop forever on values that are not finite. Callers also reduce x to one
+// turn, because it never reaches a longitude like 1e18 either.
+func canSearch(x, jd float64, serr []byte) bool {
+	if math.Abs(x) <= math.MaxFloat64 && math.Abs(jd) < maxDay {
+		return true
+	}
+	storeText(serr, []byte("the longitude or the start date is out of range"))
+	return false
+}
+
 // Solcross returns when the Sun next crosses longitude x2cross after jdEt, in ephemeris
-// time. A result before jdEt means an error.
+// time. A result before jdEt means an error. SeflgHelctr is not possible.
 func Solcross(x2cross, jdEt float64, flag int, serr []byte) float64 {
+	if flag&SeflgHelctr != 0 {
+		storeText(serr, []byte("the Sun has no heliocentric position"))
+		return math.Inf(-1)
+	}
+	if !canSearch(x2cross, jdEt, serr) {
+		return math.Inf(-1)
+	}
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_solcross(C.double(x2cross), C.double(jdEt), C.int32(flag), cSerr.ptr())
+	ret := C.swe_solcross(C.double(math.Mod(x2cross, 360)), day(jdEt), C.int32(flag), cSerr.ptr())
 	cSerr.store(serr)
 	return float64(ret)
 }
 
 // SolcrossUt is Solcross in universal time.
 func SolcrossUt(x2cross, jdUt float64, flag int, serr []byte) float64 {
+	if flag&SeflgHelctr != 0 {
+		storeText(serr, []byte("the Sun has no heliocentric position"))
+		return math.Inf(-1)
+	}
+	if !canSearch(x2cross, jdUt, serr) {
+		return math.Inf(-1)
+	}
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_solcross_ut(C.double(x2cross), C.double(jdUt), C.int32(flag), cSerr.ptr())
+	ret := C.swe_solcross_ut(C.double(math.Mod(x2cross, 360)), day(jdUt), C.int32(flag), cSerr.ptr())
 	cSerr.store(serr)
 	return float64(ret)
 }
@@ -86,20 +111,26 @@ func SolcrossUt(x2cross, jdUt float64, flag int, serr []byte) float64 {
 // Mooncross returns when the Moon next crosses longitude x2cross after jdEt, in
 // ephemeris time. A result before jdEt means an error.
 func Mooncross(x2cross, jdEt float64, flag int, serr []byte) float64 {
+	if !canSearch(x2cross, jdEt, serr) {
+		return math.Inf(-1)
+	}
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_mooncross(C.double(x2cross), C.double(jdEt), C.int32(flag), cSerr.ptr())
+	ret := C.swe_mooncross(C.double(math.Mod(x2cross, 360)), day(jdEt), C.int32(flag), cSerr.ptr())
 	cSerr.store(serr)
 	return float64(ret)
 }
 
 // MooncrossUt is Mooncross in universal time.
 func MooncrossUt(x2cross, jdUt float64, flag int, serr []byte) float64 {
+	if !canSearch(x2cross, jdUt, serr) {
+		return math.Inf(-1)
+	}
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_mooncross_ut(C.double(x2cross), C.double(jdUt), C.int32(flag), cSerr.ptr())
+	ret := C.swe_mooncross_ut(C.double(math.Mod(x2cross, 360)), day(jdUt), C.int32(flag), cSerr.ptr())
 	cSerr.store(serr)
 	return float64(ret)
 }
@@ -108,11 +139,14 @@ func MooncrossUt(x2cross, jdUt float64, flag int, serr []byte) float64 {
 // ephemeris time, with its position at that moment in xlon[0] and xlat[0].
 // A result before jdEt means an error.
 func MooncrossNode(jdEt float64, flag int, xlon, xlat []float64, serr []byte) float64 {
+	if !canSearch(0, jdEt, serr) {
+		return math.Inf(-1)
+	}
 	var cXlon, cXlat C.double
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_mooncross_node(C.double(jdEt), C.int32(flag), &cXlon, &cXlat, cSerr.ptr())
+	ret := C.swe_mooncross_node(day(jdEt), C.int32(flag), &cXlon, &cXlat, cSerr.ptr())
 	set(xlon, float64(cXlon))
 	set(xlat, float64(cXlat))
 	cSerr.store(serr)
@@ -121,11 +155,14 @@ func MooncrossNode(jdEt float64, flag int, xlon, xlat []float64, serr []byte) fl
 
 // MooncrossNodeUt is MooncrossNode in universal time.
 func MooncrossNodeUt(jdUt float64, flag int, xlon, xlat []float64, serr []byte) float64 {
+	if !canSearch(0, jdUt, serr) {
+		return math.Inf(-1)
+	}
 	var cXlon, cXlat C.double
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_mooncross_node_ut(C.double(jdUt), C.int32(flag), &cXlon, &cXlat, cSerr.ptr())
+	ret := C.swe_mooncross_node_ut(day(jdUt), C.int32(flag), &cXlon, &cXlat, cSerr.ptr())
 	set(xlon, float64(cXlon))
 	set(xlat, float64(cXlat))
 	cSerr.store(serr)
@@ -136,11 +173,14 @@ func MooncrossNodeUt(jdUt float64, flag int, xlon, xlat []float64, serr []byte) 
 // last crossed it if dir is negative, and stores the time in jdCross[0]. The result
 // is approximate.
 func HelioCross(ipl int, x2cross, jdEt float64, iflag, dir int, jdCross []float64, serr []byte) int32 {
+	if !canSearch(x2cross, jdEt, serr) {
+		return Err
+	}
 	var cJdCross C.double
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_helio_cross(C.int32(ipl), C.double(x2cross), C.double(jdEt), C.int32(iflag), C.int32(dir), &cJdCross, cSerr.ptr())
+	ret := C.swe_helio_cross(C.int32(ipl), C.double(math.Mod(x2cross, 360)), day(jdEt), C.int32(iflag), C.int32(dir), &cJdCross, cSerr.ptr())
 	set(jdCross, float64(cJdCross))
 	cSerr.store(serr)
 	return int32(ret)
@@ -148,11 +188,14 @@ func HelioCross(ipl int, x2cross, jdEt float64, iflag, dir int, jdCross []float6
 
 // HelioCrossUt is HelioCross in universal time.
 func HelioCrossUt(ipl int, x2cross, jdUt float64, iflag, dir int, jdCross []float64, serr []byte) int32 {
+	if !canSearch(x2cross, jdUt, serr) {
+		return Err
+	}
 	var cJdCross C.double
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_helio_cross_ut(C.int32(ipl), C.double(x2cross), C.double(jdUt), C.int32(iflag), C.int32(dir), &cJdCross, cSerr.ptr())
+	ret := C.swe_helio_cross_ut(C.int32(ipl), C.double(math.Mod(x2cross, 360)), day(jdUt), C.int32(iflag), C.int32(dir), &cJdCross, cSerr.ptr())
 	set(jdCross, float64(cJdCross))
 	cSerr.store(serr)
 	return int32(ret)
@@ -165,7 +208,7 @@ func Pheno(tjd float64, ipl, iflag int, attr []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_pheno(C.double(tjd), C.int32(ipl), C.int32(iflag), (*C.double)(&cAttr[0]), cSerr.ptr())
+	ret := C.swe_pheno(day(tjd), C.int32(ipl), C.int32(iflag), (*C.double)(&cAttr[0]), cSerr.ptr())
 	copy(attr, cAttr[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -177,7 +220,7 @@ func PhenoUt(tjdUt float64, ipl, iflag int, attr []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_pheno_ut(C.double(tjdUt), C.int32(ipl), C.int32(iflag), (*C.double)(&cAttr[0]), cSerr.ptr())
+	ret := C.swe_pheno_ut(day(tjdUt), C.int32(ipl), C.int32(iflag), (*C.double)(&cAttr[0]), cSerr.ptr())
 	copy(attr, cAttr[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -191,7 +234,7 @@ func NodAps(tjdEt float64, ipl, iflag, method int, xnasc, xndsc, xperi, xaphe []
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_nod_aps(C.double(tjdEt), C.int32(ipl), C.int32(iflag), C.int32(method), (*C.double)(&cXnasc[0]), (*C.double)(&cXndsc[0]), (*C.double)(&cXperi[0]), (*C.double)(&cXaphe[0]), cSerr.ptr())
+	ret := C.swe_nod_aps(day(tjdEt), C.int32(ipl), C.int32(iflag), C.int32(method), (*C.double)(&cXnasc[0]), (*C.double)(&cXndsc[0]), (*C.double)(&cXperi[0]), (*C.double)(&cXaphe[0]), cSerr.ptr())
 	copy(xnasc, cXnasc[:])
 	copy(xndsc, cXndsc[:])
 	copy(xperi, cXperi[:])
@@ -206,7 +249,7 @@ func NodApsUt(tjdUt float64, ipl, iflag, method int, xnasc, xndsc, xperi, xaphe 
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_nod_aps_ut(C.double(tjdUt), C.int32(ipl), C.int32(iflag), C.int32(method), (*C.double)(&cXnasc[0]), (*C.double)(&cXndsc[0]), (*C.double)(&cXperi[0]), (*C.double)(&cXaphe[0]), cSerr.ptr())
+	ret := C.swe_nod_aps_ut(day(tjdUt), C.int32(ipl), C.int32(iflag), C.int32(method), (*C.double)(&cXnasc[0]), (*C.double)(&cXndsc[0]), (*C.double)(&cXperi[0]), (*C.double)(&cXaphe[0]), cSerr.ptr())
 	copy(xnasc, cXnasc[:])
 	copy(xndsc, cXndsc[:])
 	copy(xperi, cXperi[:])
@@ -222,7 +265,7 @@ func GetOrbitalElements(tjdEt float64, ipl, iflag int, dret []float64, serr []by
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_get_orbital_elements(C.double(tjdEt), C.int32(ipl), C.int32(iflag), (*C.double)(&cDret[0]), cSerr.ptr())
+	ret := C.swe_get_orbital_elements(day(tjdEt), C.int32(ipl), C.int32(iflag), (*C.double)(&cDret[0]), cSerr.ptr())
 	copy(dret, cDret[:])
 	cSerr.store(serr)
 	return int32(ret)
@@ -235,7 +278,7 @@ func OrbitMaxMinTrueDistance(tjdEt float64, ipl, iflag int, dmax, dmin, dtrue []
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_orbit_max_min_true_distance(C.double(tjdEt), C.int32(ipl), C.int32(iflag), &cDmax, &cDmin, &cDtrue, cSerr.ptr())
+	ret := C.swe_orbit_max_min_true_distance(day(tjdEt), C.int32(ipl), C.int32(iflag), &cDmax, &cDmin, &cDtrue, cSerr.ptr())
 	set(dmax, float64(cDmax))
 	set(dmin, float64(cDmin))
 	set(dtrue, float64(cDtrue))

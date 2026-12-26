@@ -168,12 +168,28 @@ import "C"
 
 import (
 	"bytes"
+	"math"
 	"sync"
 	"unsafe"
 )
 
 // mu guards the global state of the C library.
 var mu sync.Mutex
+
+// maxDay is far outside every ephemeris, but the library still rejects it properly.
+const maxDay = 1e9
+
+// day converts a Julian day for C. On absurd ones such as 1e300 or NaN the library
+// overflows a buffer or loops forever, so they become a day that it rejects.
+func day(jd float64) C.double {
+	if math.Abs(jd) < maxDay {
+		return C.double(jd)
+	}
+	if jd < 0 {
+		return -maxDay
+	}
+	return maxDay
+}
 
 // text is a C string buffer. It holds the longest string the library writes back, the
 // two names of a fixed star.

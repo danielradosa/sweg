@@ -282,6 +282,48 @@ func TestHeliacalUtBadInput(t *testing.T) {
 	near(t, "arcus visionis date", dret[0], 2452002.65, 1)
 }
 
+// The library crashes or never returns on these.
+func TestAbsurdDates(t *testing.T) {
+	for _, jd := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 1e300, -1e300, 1e9} {
+		for name, ret := range map[string]int32{
+			"Calc":              Calc(jd, SeMoon, SeflgMoseph, nil, nil),
+			"HelioCross":        HelioCross(SeMars, 0, jd, SeflgMoseph, 1, nil, nil),
+			"LunOccultWhenGlob": LunOccultWhenGlob(jd, SeVenus, nil, SeflgMoseph, 0, nil, 0, nil),
+		} {
+			if ret != Err {
+				t.Errorf("%s(%v) = %d, want %d", name, jd, ret, Err)
+			}
+		}
+		for name, got := range map[string]float64{
+			"Solcross":      Solcross(0, jd, SeflgMoseph, nil),
+			"Mooncross":     Mooncross(0, jd, SeflgMoseph, nil),
+			"MooncrossNode": MooncrossNode(jd, SeflgMoseph, nil, nil, nil),
+		} {
+			if !math.IsInf(got, -1) {
+				t.Errorf("%s(%v) = %v, want an error", name, jd, got)
+			}
+		}
+	}
+	t.Cleanup(func() { SetDeltaTUserdef(SeDeltatAutomatic) })
+	SetDeltaTUserdef(1e300)
+	if ret := CalcUt(j2000, SeMoon, SeflgMoseph, nil, nil); ret != Err {
+		t.Errorf("CalcUt with an absurd Delta T = %d, want %d", ret, Err)
+	}
+	SetDeltaTUserdef(SeDeltatAutomatic)
+
+	serr := make([]byte, AsMaxch)
+	for name, cross := range map[string]func(float64, float64, int, []byte) float64{"Solcross": Solcross, "SolcrossUt": SolcrossUt} {
+		clear(serr)
+		if got := cross(90, j2000, SeflgMoseph|SeflgHelctr, serr); !math.IsInf(got, -1) || serr[0] == 0 {
+			t.Errorf("heliocentric %s = %v, %q", name, got, cString(serr))
+		}
+	}
+	near(t, "Solcross by more than a turn", Solcross(360e6+90, j2000, SeflgMoseph, nil), Solcross(90, j2000, SeflgMoseph, nil), 1e-5)
+	if got := Solcross(math.NaN(), j2000, SeflgMoseph, serr); !math.IsInf(got, -1) || serr[0] == 0 {
+		t.Errorf("Solcross to NaN = %v, %q", got, cString(serr))
+	}
+}
+
 func TestSettings(t *testing.T) {
 	t.Cleanup(Close)
 	SetTidAcc(-20)

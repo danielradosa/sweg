@@ -22,6 +22,7 @@ Go bindings for the Swiss Ephemeris C library (module `github.com/danielradosa/s
 - **C never gets a pointer to the caller's slice.** Every array goes through a local array of the size C expects, then `copy`. This keeps short and nil slices safe. Use the size from the C documentation, not the number of values that are useful.
 - Where C treats a NULL pointer as "leave this out", pass NULL for a nil slice: `cuspSpeed` and `ascmcSpeed`, `geopos` in `LunEclipseHow`, `samod` in `GetAstroModels`.
 - C `int` and `int32` results go through a local C variable and `set`, never through a cast `[]int`.
+- Julian days go through `day`, except in the pure calendar functions. On dates like 1e300 or NaN the library overflows a buffer or loops forever with the lock held. Crossing searches also need `canSearch`.
 - Strings go through `text`, which guarantees the closing zero byte. Return `string`, not `*byte`.
 - Every function that touches the library's global state takes `mu`. A function that holds `mu` must not call another wrapper that takes it. The pure ones (`angle.go`, the calendar functions, `HouseName`, `Version`) do not lock.
 - A new function with pointer arguments needs both a `#cgo noescape` and a `#cgo nocallback` line in `cgo.go`. cgo ignores `noescape` alone, and the buffers then move to the heap.

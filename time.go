@@ -71,7 +71,7 @@ func JdetToUtc(tjdEt float64, gregflag int, iyear, imonth, iday, ihour, imin []i
 	var cDsec C.double
 	mu.Lock()
 	defer mu.Unlock()
-	C.swe_jdet_to_utc(C.double(tjdEt), C.int32(gregflag), &cIyear, &cImonth, &cIday, &cIhour, &cImin, &cDsec)
+	C.swe_jdet_to_utc(day(tjdEt), C.int32(gregflag), &cIyear, &cImonth, &cIday, &cIhour, &cImin, &cDsec)
 	set(iyear, int(cIyear))
 	set(imonth, int(cImonth))
 	set(iday, int(cIday))
@@ -87,7 +87,7 @@ func Jdut1ToUtc(tjdUt float64, gregflag int, iyear, imonth, iday, ihour, imin []
 	var cDsec C.double
 	mu.Lock()
 	defer mu.Unlock()
-	C.swe_jdut1_to_utc(C.double(tjdUt), C.int32(gregflag), &cIyear, &cImonth, &cIday, &cIhour, &cImin, &cDsec)
+	C.swe_jdut1_to_utc(day(tjdUt), C.int32(gregflag), &cIyear, &cImonth, &cIday, &cIhour, &cImin, &cDsec)
 	set(iyear, int(cIyear))
 	set(imonth, int(cImonth))
 	set(iday, int(cIday))
@@ -100,7 +100,7 @@ func Jdut1ToUtc(tjdUt float64, gregflag int, iyear, imonth, iday, ihour, imin []
 func Deltat(tjd float64) float64 {
 	mu.Lock()
 	defer mu.Unlock()
-	return float64(C.swe_deltat(C.double(tjd)))
+	return float64(C.swe_deltat(day(tjd)))
 }
 
 // DeltatEx is Deltat for the ephemeris selected by iflag.
@@ -108,7 +108,7 @@ func DeltatEx(tjd float64, iflag int, serr []byte) float64 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_deltat_ex(C.double(tjd), C.int32(iflag), cSerr.ptr())
+	ret := C.swe_deltat_ex(day(tjd), C.int32(iflag), cSerr.ptr())
 	cSerr.store(serr)
 	return float64(ret)
 }
@@ -119,7 +119,7 @@ func TimeEqu(tjd float64, te []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_time_equ(C.double(tjd), &cTe, cSerr.ptr())
+	ret := C.swe_time_equ(day(tjd), &cTe, cSerr.ptr())
 	set(te, float64(cTe))
 	cSerr.store(serr)
 	return int32(ret)
@@ -131,7 +131,7 @@ func LmtToLat(tjdLmt, geolon float64, tjdLat []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_lmt_to_lat(C.double(tjdLmt), C.double(geolon), &cTjdLat, cSerr.ptr())
+	ret := C.swe_lmt_to_lat(day(tjdLmt), C.double(geolon), &cTjdLat, cSerr.ptr())
 	set(tjdLat, float64(cTjdLat))
 	cSerr.store(serr)
 	return int32(ret)
@@ -143,7 +143,7 @@ func LatToLmt(tjdLat, geolon float64, tjdLmt []float64, serr []byte) int32 {
 	var cSerr text
 	mu.Lock()
 	defer mu.Unlock()
-	ret := C.swe_lat_to_lmt(C.double(tjdLat), C.double(geolon), &cTjdLmt, cSerr.ptr())
+	ret := C.swe_lat_to_lmt(day(tjdLat), C.double(geolon), &cTjdLmt, cSerr.ptr())
 	set(tjdLmt, float64(cTjdLmt))
 	cSerr.store(serr)
 	return int32(ret)
@@ -153,12 +153,12 @@ func LatToLmt(tjdLat, geolon float64, tjdLmt []float64, serr []byte) int32 {
 func Sidtime(tjdUt float64) float64 {
 	mu.Lock()
 	defer mu.Unlock()
-	return float64(C.swe_sidtime(C.double(tjdUt)))
+	return float64(C.swe_sidtime(day(tjdUt)))
 }
 
 // Sidtime0 is Sidtime for a given obliquity and nutation in longitude, in degrees.
 func Sidtime0(tjdUt, eps, nut float64) float64 {
 	mu.Lock()
 	defer mu.Unlock()
-	return float64(C.swe_sidtime0(C.double(tjdUt), C.double(eps), C.double(nut)))
+	return float64(C.swe_sidtime0(day(tjdUt), C.double(eps), C.double(nut)))
 }
