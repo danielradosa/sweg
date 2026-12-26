@@ -1,5 +1,4 @@
 # sweg
-Swiss Ephemeris GO wrapper.
 
 A complete [Swiss Ephemeris](https://www.astro.com/swisseph/) wrapper for Go.
 
@@ -10,8 +9,8 @@ ephemeris work — planetary positions, houses, eclipses, fixed stars, and more.
 ```go
 jd := sweg.Julday(2025, 1, 1, 12.0, sweg.SeGregCal)   // Julian day, 2025-01-01 12:00 UT
 
-xx := make([]float64, 6)    // results: lon, lat, dist, + their speeds
-serr := make([]byte, 256)   // error message buffer
+xx := make([]float64, 6)              // results: lon, lat, dist, + their speeds
+serr := make([]byte, sweg.AsMaxch)    // error message buffer
 
 sweg.CalcUt(jd, sweg.SeSun, sweg.SeflgSwieph|sweg.SeflgSpeed, xx, serr)
 fmt.Printf("Sun longitude: %.4f°\n", xx[0])   // → 281.3234°  (Capricorn)
@@ -21,12 +20,8 @@ fmt.Printf("Sun longitude: %.4f°\n", xx[0])   // → 281.3234°  (Capricorn)
 
 ## Requirements
 
-- **Go 1.25+**
+- **Go 1.27+**
 - **cgo enabled** (`CGO_ENABLED=1`) and a working **C compiler** (clang/gcc)
-- The bundled `libswe.so` is a **macOS / Apple-Silicon (arm64)** library.
-  On other platforms, build `libswe` yourself from the
-  [official Swiss Ephemeris C sources](https://github.com/aloistr/swisseph) and put it
-  where your linker and loader can find it (see below).
 
 ## Install
 
@@ -34,37 +29,9 @@ fmt.Printf("Sun longitude: %.4f°\n", xx[0])   // → 281.3234°  (Capricorn)
 go get github.com/danielradosa/sweg
 ```
 
-The build works out of the box — cgo links against the bundled `libswe.so`.
-**The one thing to know:** the binary it produces still has to *find* `libswe.so`
-at run time. The library's install name is `@rpath/libswe.so` and Go bakes no rpath
-into your binary, so without help you'll see:
-
-```
-dyld: Library not loaded: @rpath/libswe.so — no LC_RPATH's found
-```
-
-Pick whichever fix suits you (all verified):
-
-**A. Point the loader at the library at run time**
-```bash
-# macOS — directory that contains libswe.so
-DYLD_LIBRARY_PATH=/path/to/sweg ./yourapp
-# Linux
-LD_LIBRARY_PATH=/path/to/libswe ./yourapp
-```
-
-**B. Bake the path into the binary at build time**
-```bash
-CGO_LDFLAGS="-Wl,-rpath,/path/to/sweg" go build .
-# ...then ./yourapp runs with no extra environment.
-```
-
-**C. Install the library system-wide** — copy `libswe.so` to a standard loader
-path (e.g. `/usr/local/lib`, then `sudo ldconfig` on Linux).
-
-> Tip: when you depend on `sweg` as a module, `libswe.so` lives in the Go module
-> cache (`$(go env GOMODCACHE)/github.com/danielradosa/sweg@<version>/`). Use that
-> directory as the path above, or copy the file next to your binary.
+That is all: the Swiss Ephemeris C sources (2.10.03) are part of the package and are
+compiled into your binary. There is no library to install and nothing to find at run time.
+It is tested on macOS and Linux, including Alpine.
 
 ## Quick start
 
@@ -72,6 +39,7 @@ path (e.g. `/usr/local/lib`, then `sudo ldconfig` on Linux).
 package main
 
 import (
+	"bytes"
 	"fmt"
 
 	"github.com/danielradosa/sweg"
@@ -87,11 +55,11 @@ func main() {
 	jd := sweg.Julday(2025, 1, 1, 12.0, sweg.SeGregCal)
 
 	xx := make([]float64, 6)
-	serr := make([]byte, 256)
+	serr := make([]byte, sweg.AsMaxch)
 
 	ret := sweg.CalcUt(jd, sweg.SeSun, sweg.SeflgSwieph|sweg.SeflgSpeed, xx, serr)
 	if ret < 0 {
-		fmt.Println("error:", string(serr))
+		fmt.Printf("error: %s\n", bytes.TrimRight(serr, "\x00"))
 		return
 	}
 	fmt.Printf("Sun: lon=%.6f°  lat=%.6f°  dist=%.6f AU  speed=%.6f°/day\n",
@@ -101,25 +69,31 @@ func main() {
 
 ## How the API works
 
-`sweg` mirrors the original C API one-to-one, so two conventions carry over:
+`sweg` mirrors the original C API one-to-one, so a few conventions carry over:
 
 | C idiom | In `sweg` | What you do |
 |---|---|---|
 | Output array (`double*`) | `[]float64` | Pass a pre-sized slice, e.g. `make([]float64, 6)`; results are written into it |
-| Error message (`char*`) | `serr []byte` | Pass `make([]byte, 256)`; read it with `string(serr)` on error |
-| String input (`char*`) | `[]byte` | Pass `[]byte("Sirius")` |
+| Error message (`char*`) | `serr []byte` | Pass `make([]byte, sweg.AsMaxch)`, or `nil` if you don't need the text |
+| String input (`char*`) | `[]byte` | Pass `[]byte("Sirius")`; no zero byte needed |
+| String result (`char*`) | `string` | `Version()`, `GetPlanetName(sweg.SeMars)` |
 | Return code (`int`) | `int32` | Most calc functions return `< 0` on error (message is in `serr`) |
 
 So the pattern is always: allocate your output slices, call the function, check the
 return code, read the slices.
 
+C never touches your slices directly. A result that doesn't fit is cut off, and an input
+slice that is too short is filled up with zeros.
+
 ## What's included
 
-The full Swiss Ephemeris surface — 100 functions. The most-used groups:
+All 106 functions of the public C API, plus `SetAstroModel` and `CalcEpsilon`. The
+most-used groups:
 
 | Area | Functions |
 |---|---|
 | **Planet & body positions** | `Calc`, `CalcUt`, `CalcPctr`, `NodAps`, `NodApsUt`, `GetOrbitalElements` |
+| **Crossings** | `Solcross`, `Mooncross`, `MooncrossNode`, `HelioCross`, each also with `Ut` |
 | **Fixed stars** | `Fixstar`, `FixstarUt`, `FixstarMag`, `Fixstar2`, `Fixstar2Ut` |
 | **Houses & angles** | `Houses`, `HousesEx`, `HousesEx2`, `HousePos`, `HouseName`, `GauquelinSector` |
 | **Eclipses & occultations** | `SolEclipseWhen*`, `LunEclipseWhen*`, `LunOccultWhen*`, `…How`, `…Where` |
@@ -137,8 +111,12 @@ Constants are exported in Go-idiomatic CamelCase, e.g. bodies `SeSun`, `SeMoon`,
 ## Thread safety
 
 Swiss Ephemeris keeps global state and isn't thread-safe. `sweg` guards every call
-with an internal mutex, so it's safe to call from multiple goroutines — calls are
-serialized rather than run in parallel.
+that touches it with an internal mutex, so it's safe to call from multiple goroutines —
+calls are serialized rather than run in parallel.
+
+Settings such as `SetTopo`, `SetSidMode` or `SetEphePath` apply to the whole process. If
+goroutines need different settings, hold a lock of your own from the setting to the last
+calculation that depends on it.
 
 ## Ephemeris data files
 
@@ -151,7 +129,10 @@ to them with `SetEphePath`. Without them, the library falls back to its built-in
 
 Swiss Ephemeris is created and copyrighted by
 [Astrodienst AG, Zürich](https://www.astro.com/swisseph/). It is dual-licensed under
-the **AGPL-3.0** or a **commercial license** — those terms govern the bundled
-`libswe` library and any software you distribute that links against it. Review them
-before shipping a product. This repository is a thin Go binding around that library;
-the cgo glue was generated with [`c-for-go`](https://github.com/xlab/c-for-go).
+the **AGPL-3.0** ([text](agpl-3.0.txt)) or a **commercial license**. Its
+[license conditions](LICENSE-swisseph.txt) govern the bundled C sources and any software
+you distribute, or run as a public service, that is built with them. Review them before
+shipping a product.
+
+The C files come unchanged from
+[aloistr/swisseph](https://github.com/aloistr/swisseph) at commit `3084917`.
