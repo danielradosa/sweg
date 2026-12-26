@@ -43,10 +43,6 @@ Replace the 19 C files and the two license files from one upstream commit, updat
 
 ## How a change reaches atrion
 
-atrion pins a pseudo-version; this repo has no tags. As of Dec 2026 it still pins `818defc`, from before the C sources were vendored. To move it:
-
-1. Push here, then in atrion run `go get github.com/danielradosa/sweg@<commit>` and `go mod tidy`.
-2. atrion's Dockerfile and CI need Go 1.27: the official images set `GOTOOLCHAIN=local`, so `golang:1.26-alpine` refuses the module.
-3. atrion no longer needs its own `internal/sweph/*.c`, `libswe.a` or `CGO_LDFLAGS`. Leaving them in does no harm.
+atrion pins a pseudo-version; this repo has no tags. Push here, then in atrion run `go get github.com/danielradosa/sweg@<commit>` and `go mod tidy`. Its Dockerfile and CI need at least the Go version in this `go.mod`: the official images set `GOTOOLCHAIN=local` and refuse newer modules. Pushing atrion's `main` deploys the live site.
 
 Do not edit atrion from this repo without being asked.
