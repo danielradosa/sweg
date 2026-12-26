@@ -1,8 +1,9 @@
 package sweg
 
 /*
-#cgo CFLAGS: -I.
-#cgo LDFLAGS: -lswe
+#cgo CFLAGS: -DTLSOFF
+#cgo !windows LDFLAGS: -lm
+#cgo linux LDFLAGS: -ldl
 #include "swephexp.h"
 #include "sweph.h"
 #include <stdlib.h>
