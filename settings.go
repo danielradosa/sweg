@@ -13,6 +13,8 @@ import "C"
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"unsafe"
 )
 
@@ -122,20 +124,59 @@ func SetAstroModel(modelType string, model int32) error {
 }
 
 // SetAstroModels selects all astronomical models at once. samod is a list of model
-// numbers in the order of the SeModel constants, such as "0,0,0,4,0,0,0,0", or a
-// version such as "SE2.06" whose models to use. An empty samod restores the defaults.
-func SetAstroModels(samod []byte, iflag int32) {
+// numbers in the order of the SeModel constants, such as "0,0,0,4,0,0,0,0", or a version
+// such as "SE2.06" whose models to use. An empty samod restores the defaults.
+func SetAstroModels(samod []byte, iflag int32) error {
+	if err := checkModels(string(cString(samod))); err != nil {
+		return err
+	}
 	var cSamod text
 	cSamod.load(samod)
 	mu.Lock()
 	defer mu.Unlock()
 	C.swe_set_astro_models(cSamod.ptr(), C.int32(iflag))
+	return nil
+}
+
+// checkModels returns an error for a samod that the library would ignore, or that has a
+// model number it does not know and would compute garbage for.
+func checkModels(samod string) error {
+	if samod == "" || strings.HasPrefix(samod, "SE") {
+		return nil
+	}
+	counts := [NseModels]int{
+		SeModelDeltat:        SemodNdeltat,
+		SeModelPrecLongterm:  SemodNprec,
+		SeModelPrecShortterm: SemodNprec,
+		SeModelNut:           SemodNnut,
+		SeModelBias:          SemodNbias,
+		SeModelJplhorMode:    SemodNjplhor,
+		SeModelJplhoraMode:   SemodNjplhora,
+		SeModelSidt:          SemodNsidt,
+	}
+	models := strings.Split(strings.TrimSuffix(samod, ","), ",")
+	if len(models) > len(counts) {
+		return fmt.Errorf("sweg: %d models in %q, want at most %d", len(models), samod, len(counts))
+	}
+	for i, model := range models {
+		if n, err := strconv.Atoi(model); err != nil || n < 0 || n > counts[i] {
+			return fmt.Errorf("sweg: model %q in %q is not a number from 0 to %d", model, samod, counts[i])
+		}
+	}
+	return nil
 }
 
 // GetAstroModels describes the models in use in sdet, which needs about 2000 bytes. A
 // samod that is not nil is first applied as by SetAstroModels, so an empty one restores
-// the defaults; with a "+" in it, sdet also lists all available models.
-func GetAstroModels(samod, sdet []byte, iflag int32) {
+// the defaults. If samod is "+", the models stay as they are and sdet also lists all
+// available ones.
+func GetAstroModels(samod, sdet []byte, iflag int32) error {
+	list := string(cString(samod))
+	if list != "+" {
+		if err := checkModels(list); err != nil {
+			return err
+		}
+	}
 	var cSamod text
 	var pSamod *C.char
 	if samod != nil {
@@ -147,6 +188,7 @@ func GetAstroModels(samod, sdet []byte, iflag int32) {
 	defer mu.Unlock()
 	C.swe_get_astro_models(pSamod, (*C.char)(unsafe.Pointer(&cSdet[0])), C.int32(iflag))
 	storeText(sdet, cSdet)
+	return nil
 }
 
 // SetInterpolateNut turns the interpolation of nutation on (1) or off (0). It makes many

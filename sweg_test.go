@@ -205,7 +205,9 @@ func TestSetAstroModel(t *testing.T) {
 	t.Cleanup(Close)
 	models := func() string {
 		sdet := make([]byte, 2000)
-		GetAstroModels(nil, sdet, 0)
+		if err := GetAstroModels(nil, sdet, 0); err != nil {
+			t.Error(err)
+		}
 		_, amod, _ := strings.Cut(string(cString(sdet)), "-amod")
 		amod, _, _ = strings.Cut(amod, " ")
 		return amod
@@ -236,10 +238,48 @@ func TestSetAstroModel(t *testing.T) {
 			t.Errorf("SetAstroModel(%q, %d) succeeded", bad.kind, bad.model)
 		}
 	}
-	SetAstroModels(nil, 0)
-	if got := models(); got != "0,0,0,0,0,0,0,0," {
-		t.Errorf("models after a reset = %s", got)
+	for samod, want := range map[string]string{
+		"0,0,0,5,0,0,0,2": "0,0,0,5,0,0,0,2,",
+		"SE1.00":          "1,3,1,1,1,0,0,1,",
+		"":                "0,0,0,0,0,0,0,0,",
+	} {
+		if err := SetAstroModels([]byte(samod), 0); err != nil {
+			t.Error(err)
+		}
+		if got := models(); got != want {
+			t.Errorf("models after %q = %s, want %s", samod, got, want)
+		}
 	}
+	for _, samod := range []string{"NUT:IAU_2000B", "0,0,0,99", "0,-1", "0,0,0,0,0,0,0,0,0", "1,,2"} {
+		if SetAstroModels([]byte(samod), 0) == nil || GetAstroModels([]byte(samod), nil, 0) == nil {
+			t.Errorf("models %q were accepted", samod)
+		}
+	}
+}
+
+// The library itself crashes on these.
+func TestHeliacalUtBadInput(t *testing.T) {
+	t.Cleanup(Close)
+	place := []float64{17, 48, 134}
+	dret, serr := make([]float64, 50), make([]byte, AsMaxch)
+	for _, tt := range []struct {
+		object string
+		event  int
+		want   string
+	}{
+		{"433", 1, "asteroids"}, {" +7", 1, "asteroids"}, {"-4294967295", 1, "asteroids"},
+		{"venus", 0, "event type"}, {"venus", 7, "event type"}, {"venus", -9999999, "event type"},
+	} {
+		clear(serr)
+		if ret := HeliacalUt(j2000, place, nil, nil, []byte(tt.object), tt.event, SeflgMoseph, dret, serr); ret != Err || !strings.Contains(string(serr), tt.want) {
+			t.Errorf("HeliacalUt(%q, %d) = %d, %q", tt.object, tt.event, ret, cString(serr))
+		}
+	}
+	// The arcus visionis method wrote past a buffer on the C stack.
+	if ret := HeliacalUt(j2000, place, nil, nil, []byte("venus"), SeHeliacalRising, SeflgMoseph|SeHelflagAvkindPto, dret, serr); ret < 0 {
+		t.Errorf("HeliacalUt with arcus visionis: %s", cString(serr))
+	}
+	near(t, "arcus visionis date", dret[0], 2452002.65, 1)
 }
 
 func TestSettings(t *testing.T) {

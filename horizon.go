@@ -3,6 +3,11 @@ package sweg
 // #include "swephexp.h"
 import "C"
 
+import (
+	"bytes"
+	"fmt"
+)
+
 // RiseTrans stores the next rise, set or transit of planet ipl after tjdUt in tret[0],
 // or of starname if it is not empty. rsmi is SeCalcRise, SeCalcSet, SeCalcMtransit or
 // SeCalcItransit. It returns -2 if the body does not rise or set.
@@ -91,7 +96,7 @@ func SetLapseRate(lapseRate float64) {
 }
 
 // HeliacalUt finds the next heliacal event of a planet or star. typeEvent is
-// SeHeliacalRising or another event constant. dret receives the beginning, the optimum
+// SeHeliacalRising or another event constant. Numbered asteroids are not supported. dret receives the beginning, the optimum
 // and the end of the visibility.
 //
 // geopos holds longitude, latitude and height in meters; datm pressure in hPa,
@@ -99,6 +104,10 @@ func SetLapseRate(lapseRate float64) {
 // Snellen ratio of the observer and four values for optical instruments. Zero values
 // select defaults.
 func HeliacalUt(tjdstartUt float64, geopos, datm, dobs []float64, objectName []byte, typeEvent, iflag int, dret []float64, serr []byte) int32 {
+	if err := checkHeliacal(objectName, typeEvent); err != "" {
+		storeText(serr, []byte(err))
+		return Err
+	}
 	var cGeopos [3]float64
 	var cDatm [4]float64
 	var cDobs [6]float64
@@ -114,6 +123,20 @@ func HeliacalUt(tjdstartUt float64, geopos, datm, dobs []float64, objectName []b
 	copy(dret, cDret[:])
 	cSerr.store(serr)
 	return int32(ret)
+}
+
+// checkHeliacal returns an error text for a search that the library cannot do. It looks
+// up the start of the search in a table without checking the bounds, and would crash.
+func checkHeliacal(objectName []byte, typeEvent int) string {
+	if typeEvent < SeHeliacalRising || typeEvent > SeAcronychalSetting {
+		return fmt.Sprintf("event type %d is not between %d and %d", typeEvent, SeHeliacalRising, SeAcronychalSetting)
+	}
+	// Signs count too: C reads a large negative number as a positive one.
+	name := bytes.TrimLeft(cString(objectName), " \t\n\v\f\r+-")
+	if len(name) > 0 && '0' <= name[0] && name[0] <= '9' {
+		return "heliacal events are not available for numbered asteroids"
+	}
+	return ""
 }
 
 // HeliacalPhenoUt computes details of a heliacal event, in darr[0] to darr[29]. The

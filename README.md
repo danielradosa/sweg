@@ -120,6 +120,9 @@ calculation that depends on it.
 
 ## Ephemeris data files
 
+The library trusts these files and does not check their contents, so only use files from
+Astrodienst or another source you trust.
+
 For maximum precision and the widest date range, download the Swiss Ephemeris data
 files (`.se1`) from [Astrodienst](https://www.astro.com/ftp/swisseph/ephe/) and point
 to them with `SetEphePath`. Without them, the library falls back to its built-in
@@ -134,5 +137,5 @@ the **AGPL-3.0** ([text](agpl-3.0.txt)) or a **commercial license**. Its
 you distribute, or run as a public service, that is built with them. Review them before
 shipping a product.
 
-The C files come unchanged from
-[aloistr/swisseph](https://github.com/aloistr/swisseph) at commit `3084917`.
+The C files come from [aloistr/swisseph](https://github.com/aloistr/swisseph) at commit
+`3084917`, with one fix for a buffer overflow in `swehel.c` taken from version 2.10.04.
